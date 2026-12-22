@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Java log incident monitor that publishes alerts to SNS.
+Parameters:
+  LogGroupName:
+    Type: String
+    Default: /aws/lambda/your-backend
+    Description: Existing backend CloudWatch log group.
+Resources:
+  IncidentTopic:
+    Type: AWS::SNS::Topic
+    Properties: { TopicName: incident-monitor-alerts }
+  IncidentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: incident-monitor
+      Runtime: java17
+      Handler: com.example.incident.LambdaHandler::handleRequest
+      CodeUri: .
+      MemorySize: 512
+      Timeout: 30
+      Environment: { Variables: { SNS_TOPIC_ARN: !Ref IncidentTopic } }
+      Policies:
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt IncidentTopic.TopicName }
+      Events:
+        BackendLogs:
+          Type: CloudWatchLogs
+          Properties:
+            LogGroupName: !Ref LogGroupName
+            FilterPattern: '{ $.level = "ERROR" || $.level = "CRITICAL" }'
+  TeamEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      Protocol: email
+      Endpoint: team@example.com
+      TopicArn: !Ref IncidentTopic
+Outputs:
+  AlertTopicArn: { Value: !Ref IncidentTopic }

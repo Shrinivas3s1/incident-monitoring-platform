@@ -1,0 +1,11 @@
+target/
+.aws-sam/
+samconfig.toml
+.env*
+data/
+*.pem
+*.zip
+.idea/
+.vscode/
+*.log
+!local-dashboard/sample-logs/backend.log

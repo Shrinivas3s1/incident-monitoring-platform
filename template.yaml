@@ -1,0 +1,73 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Email alerts for errors in one application log group.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Email address that will confirm the SNS subscription.
+
+Resources:
+  ApplicationLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/incident-monitor/${AWS::StackName}/application'
+      RetentionInDays: 7
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+
+  EmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+      TopicArn: !Ref AlertTopic
+
+  IncidentAlertFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: java17
+      Handler: com.example.incident.IncidentAlertHandler
+      CodeUri: target/lambda/
+      MemorySize: 512
+      Timeout: 30
+      Environment:
+        Variables:
+          ALERT_TOPIC_ARN: !Ref AlertTopic
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+
+  AlertFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${IncidentAlertFunction}'
+      RetentionInDays: 7
+
+  AllowLogsToInvokeFunction:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref IncidentAlertFunction
+      Principal: !Sub 'logs.${AWS::Region}.${AWS::URLSuffix}'
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !GetAtt ApplicationLogs.Arn
+
+  ErrorSubscription:
+    Type: AWS::Logs::SubscriptionFilter
+    DependsOn:
+      - AllowLogsToInvokeFunction
+      - AlertFunctionLogs
+    Properties:
+      LogGroupName: !Ref ApplicationLogs
+      DestinationArn: !GetAtt IncidentAlertFunction.Arn
+      FilterPattern: '"ERROR"'
+
+Outputs:
+  ApplicationLogGroup:
+    Value: !Ref ApplicationLogs
+  AlertLogGroup:
+    Value: !Ref AlertFunctionLogs
+  AlertTopicArn:
+    Value: !Ref AlertTopic

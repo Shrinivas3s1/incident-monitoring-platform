@@ -1,0 +1,3 @@
+{"timestamp":"2026-12-16T09:30:00Z","level":"INFO","service":"orders-api","message":"Request completed"}
+{"timestamp":"2026-12-16T09:31:22Z","level":"ERROR","service":"payments-api","message":"Payment provider timed out"}
+{"timestamp":"2026-12-16T09:33:04Z","level":"CRITICAL","service":"orders-api","message":"Database connection pool exhausted"}
